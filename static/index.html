@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Linux OS Performance Monitor</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="toast-container" aria-live="polite"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="status-dot" id="conn-dot"></div>
+      <div>
+        <h1>Linux OS Monitor</h1>
+        <p id="sys-subtitle">Menghubungkan ke server Linux...</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="badge" id="conn-status">Menghubungkan...</span>
+      <button id="btn-browser-notif" class="btn btn-secondary" type="button">
+        Aktifkan Notifikasi Browser
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Banner Peringatan Aktif -->
+    <section id="alert-banner" class="alert-banner hidden"></section>
+
+    <!-- Ringkasan Metrik Utama -->
+    <section class="kpi-grid">
+      <article class="card kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Penggunaan CPU</span>
+          <span class="kpi-tag" id="cpu-cores">- Core</span>
+        </div>
+        <div class="kpi-value" id="cpu-percent">0%</div>
+        <div class="progress"><div class="progress-bar" id="cpu-bar"></div></div>
+        <p class="kpi-sub" id="cpu-detail">Load Avg: -</p>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Penggunaan RAM</span>
+          <span class="kpi-tag" id="ram-total">- GB</span>
+        </div>
+        <div class="kpi-value" id="ram-percent">0%</div>
+        <div class="progress"><div class="progress-bar" id="ram-bar"></div></div>
+        <p class="kpi-sub" id="ram-detail">Terpakai: - GB | Swap: -%</p>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Proses Aktif</span>
+          <span class="kpi-tag">PID</span>
+        </div>
+        <div class="kpi-value" id="proc-count">0</div>
+        <p class="kpi-sub" id="uptime-text">Uptime: -</p>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-header">
+          <span class="kpi-label">Jaringan (Total)</span>
+          <span class="kpi-tag">I/O</span>
+        </div>
+        <div class="kpi-value small" id="net-io">0 / 0 MB</div>
+        <p class="kpi-sub">Terkirim / Diterima sejak boot</p>
+      </article>
+    </section>
+
+    <!-- Grafik Real-Time CPU & RAM -->
+    <section class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <h2>Grafik CPU &amp; RAM Real-Time</h2>
+          <span class="muted" id="last-update">Update: -</span>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="usageChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Beban Per Core CPU</h2>
+          <span class="muted" id="cpu-freq">- MHz</span>
+        </div>
+        <div id="core-grid" class="core-grid"></div>
+      </article>
+    </section>
+
+    <!-- Penyimpanan & Pengaturan Notifikasi -->
+    <section class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <h2>Kapasitas Penyimpanan</h2>
+          <span class="muted">Partisi Linux</span>
+        </div>
+        <div id="storage-list" class="storage-list"></div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <h2>Batas Notifikasi &amp; Riwayat Alert</h2>
+          <span class="muted">Threshold</span>
+        </div>
+        <form id="threshold-form" class="threshold-form">
+          <label>
+            CPU (%)
+            <input type="number" id="th-cpu" min="10" max="100" value="80" required />
+          </label>
+          <label>
+            RAM (%)
+            <input type="number" id="th-ram" min="10" max="100" value="85" required />
+          </label>
+          <label>
+            Disk (%)
+            <input type="number" id="th-disk" min="10" max="100" value="90" required />
+          </label>
+          <button type="submit" class="btn btn-primary">Simpan</button>
+        </form>
+        <div class="alert-log-box">
+          <h3>Riwayat Notifikasi</h3>
+          <ul id="alert-history" class="alert-history">
+            <li class="muted">Belum ada peringatan terdeteksi.</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- Tabel Proses Aktif -->
+    <section class="card">
+      <div class="card-header wrap">
+        <h2>Proses yang Sedang Berjalan (Top 30)</h2>
+        <div class="table-controls">
+          <input
+            type="search"
+            id="proc-search"
+            placeholder="Cari nama proses, user, atau PID..."
+          />
+          <select id="proc-sort">
+            <option value="cpu">Urutkan: CPU Tertinggi</option>
+            <option value="mem">Urutkan: RAM Tertinggi</option>
+            <option value="pid">Urutkan: PID</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>PID</th>
+              <th>Nama Proses</th>
+              <th>User</th>
+              <th>Status</th>
+              <th class="num">CPU (%)</th>
+              <th class="num">RAM (%)</th>
+              <th class="num">Memori (MB)</th>
+            </tr>
+          </thead>
+          <tbody id="proc-tbody">
+            <tr><td colspan="7" class="muted center">Memuat daftar proses...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
